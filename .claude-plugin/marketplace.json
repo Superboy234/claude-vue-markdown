@@ -1,0 +1,6 @@
+{
+  "name": "claude-vue-markdown",
+  "description": "Vue-style Markdown for Claude's replies in the desktop app",
+  "owner": { "name": "Superboy234" },
+  "plugins": [{ "name": "vue-markdown", "source": "./" }]
+}

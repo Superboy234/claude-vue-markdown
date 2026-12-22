@@ -1,0 +1,7 @@
+{
+  "name": "vue-markdown",
+  "version": "0.1.0",
+  "description": "Vue-style headings, quotes, code blocks, tables and task lists in Claude's replies in the desktop app",
+  "author": { "name": "Superboy234" },
+  "license": "MIT"
+}
