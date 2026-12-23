@@ -1,12 +1,14 @@
 import type { Elements, Register, RenderElement } from 'claude-code'
 
+import { expandTabs, highlight } from './highlight'
+import type { Kind } from './highlight'
 import { columnWidths, hasDefinitions, hasTask, needsNative, parseInline, parseReply } from './markdown'
 import type { Align, Block, Inline, Item } from './markdown'
 
 type Ui = Elements['desktop']
-type Copy = (source: string) => Promise<void>
-/** One drawing: its elements, what a copy does, and a count that keys its buttons. */
-type Pen = { ui: Ui; copy: Copy; buttons: number }
+type Copy = (key: string, source: string) => Promise<void>
+/** One drawing: its elements, what a copy does, and a count that keys its code blocks. */
+type Pen = { ui: Ui; copy: Copy; isCopied: (key: string) => boolean; codes: number }
 
 // Vue's colors, tuned for a dark page: a hook isn't told the mode, so one set
 // serves both. On a light page the orange was #e96900. Plain words keep the
@@ -16,6 +18,85 @@ const ORANGE = '#ff8f40'
 const LINE = 'rgba(128, 128, 128, 0.5)'
 const TINT = 'rgba(66, 185, 131, 0.10)'
 const STRIPE = 'rgba(128, 128, 128, 0.12)'
+
+// Code blocks have a dark ground of their own, so their colors are fixed too.
+// The grays are the app's own dark ones, so a block sits in with the page.
+const CODE_GROUND = '#202020'
+const CODE_BAR = '#2a2a2a'
+const CODE_LINE = '#383838'
+const CODE_LINE_HOVER = '#515151'
+const CODE_LABEL = '#ededed'
+const CODE_NUMBER = '#8c8c8c'
+const CODE_COLORS: Record<Kind, string> = {
+  plain: '#ededed',
+  comment: '#a0a0a0',
+  string: '#83d197',
+  number: '#f1a275',
+  keyword: '#9cbcff',
+  type: '#e5c890',
+  call: '#b897f4',
+  added: '#7fdcbb',
+  removed: '#ff9a92',
+}
+
+/** How a block's language is written over it; any other goes as the fence has it. */
+const LANGUAGES = new Map<string, string>()
+
+for (const [name, ids] of [
+  ['純文字', ' text txt plain plaintext'],
+  ['TypeScript', 'typescript ts mts cts'],
+  ['TSX', 'tsx'],
+  ['JavaScript', 'javascript js mjs cjs'],
+  ['JSX', 'jsx'],
+  ['Python', 'python py'],
+  ['JSON', 'json jsonc json5'],
+  ['CSS', 'css'],
+  ['SCSS', 'scss'],
+  ['Bash', 'bash'],
+  ['Shell', 'sh shell zsh console'],
+  ['PowerShell', 'powershell ps1 pwsh'],
+  ['HTML', 'html'],
+  ['XML', 'xml'],
+  ['SVG', 'svg'],
+  ['Vue', 'vue'],
+  ['YAML', 'yaml yml'],
+  ['TOML', 'toml'],
+  ['INI', 'ini'],
+  ['SQL', 'sql'],
+  ['C', 'c h'],
+  ['C++', 'cpp c++ hpp'],
+  ['C#', 'cs csharp'],
+  ['Go', 'go golang'],
+  ['Java', 'java'],
+  ['Kotlin', 'kotlin kt'],
+  ['PHP', 'php'],
+  ['Rust', 'rust rs'],
+  ['Swift', 'swift'],
+  ['Markdown', 'markdown md'],
+  ['Diff', 'diff patch'],
+] as const) {
+  for (const id of ids.split(' ')) {
+    LANGUAGES.set(id, name)
+  }
+}
+
+// Drawn, not typed: where a glyph such as \u29c9 sits differs by font.
+const icon = (size: number, color: string, shape: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" fill="none" stroke="${color}" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>`
+// Reaches both sides of its square, so it starts on the line numbers' edge.
+const CODE_ICON = icon(
+  16,
+  '#ededed',
+  '<path d="M3.4 4.7L0.7 8L3.4 11.3M10 4.7L6 11.3M12.6 4.7L15.3 8L12.6 11.3"/>',
+)
+// The front sheet at the lower left, the back one running into its edges.
+const COPY_ICON = icon(
+  20,
+  '#ededed',
+  '<rect x="2.2" y="6.85" width="11" height="10.95" rx="2.5"/><path d="M6.3 6.85V4.7A2.5 2.5 0 0 1 8.8 2.2H15.3A2.5 2.5 0 0 1 17.8 4.7V11A2.5 2.5 0 0 1 15.3 13.5H13.2"/>',
+)
+const COPIED_ICON = icon(20, '#67cdaa', '<path d="M4 10.2L8.2 14.4L16 5.8"/>')
+const COPIED_MS = 1400
 
 /** The engine draws the first 100,000 characters of a tree. */
 const MAX_TEXT = 90_000
@@ -94,28 +175,77 @@ function heading(pen: Pen, level: number, text: string): RenderElement {
 }
 
 function code(pen: Pen, language: string, source: string): RenderElement {
-  const { Box, Text, Button, Code } = pen.ui
+  const { Box, Text, Button, Svg } = pen.ui
+  const key = String(pen.codes++)
+  const rows = highlight(language, expandTabs(source))
+  const lines = source.split('\n').length
+  const digits = String(lines).length
+  // Code too long to color comes as one run, which has no rows to number.
+  const isNumbered = rows.length === lines
+  // In a `mono` Box spacing counts in cells, a whole line down. Both columns
+  // take the same, so each number stays level with its line.
+  const column = { mono: true, flexDirection: 'column', gap: 0.25, paddingY: 0.5 } as const
 
   return (
-    // A bordered Box pads itself, which would hold the tint off its edge.
-    <Box flexDirection="column" borderStyle="round" borderColor={LINE} padding={0} overflow="hidden">
+    // A bordered Box pads itself, which would hold the header off its edge.
+    <Box
+      key={`code-${key}`}
+      flexDirection="column"
+      borderStyle="round"
+      borderColor={CODE_LINE}
+      hover={{ borderColor: CODE_LINE_HOVER }}
+      backgroundColor={CODE_GROUND}
+      padding={0}
+      overflow="hidden"
+    >
       <Box
         flexDirection="row"
         justifyContent="space-between"
         alignItems="center"
-        paddingX="sm"
-        paddingY="xs"
-        backgroundColor={TINT}
+        paddingLeft="md"
+        paddingRight="xs"
+        backgroundColor={CODE_BAR}
       >
-        <Text mono size="footnote" weight="semibold" color={GREEN}>
-          {language === '' ? 'text' : language}
-        </Text>
-        <Button key={`copy-${pen.buttons++}`} plain onPress={() => pen.copy(source)}>
-          複製
+        <Box flexDirection="row" alignItems="center" gap="sm">
+          <Svg source={CODE_ICON} alt="" width={16} height={16} />
+          <Text size="heading" weight="regular" color={CODE_LABEL}>
+            {LANGUAGES.get(language.toLowerCase()) ?? language}
+          </Text>
+        </Box>
+        <Button key={`copy-${key}`} plain label="複製程式碼" onPress={() => pen.copy(key, source)}>
+          <Box alignItems="center" justifyContent="center" padding="xs">
+            <Svg source={pen.isCopied(key) ? COPIED_ICON : COPY_ICON} alt="" width={20} height={20} />
+          </Box>
         </Button>
       </Box>
-      <Box paddingX="sm" paddingY="sm">
-        <Code source={source} {...(language === '' ? {} : { language })} />
+      {/* The label's own step, set outside the `mono` Boxes, so all start on one edge. */}
+      <Box flexDirection="row" paddingLeft="md">
+        {isNumbered ? (
+          <Box {...column} flexShrink={0} paddingRight={1}>
+            {rows.map((_, index) => (
+              <Text color={CODE_NUMBER}>{String(index + 1).padStart(digits)}</Text>
+            ))}
+          </Box>
+        ) : null}
+        <Box
+          {...column}
+          flexGrow={1}
+          flexShrink={1}
+          minWidth={0}
+          paddingLeft={isNumbered ? 1 : 0}
+          paddingRight={1.5}
+          overflowX="scroll"
+        >
+          {rows.map(row => (
+            <Text color={CODE_COLORS.plain}>
+              {row.length === 0 || row[0]?.text === ''
+                ? ' '
+                : row.map(({ kind, text }) =>
+                    kind === 'plain' ? text : <Text color={CODE_COLORS[kind]}>{text}</Text>,
+                  )}
+            </Text>
+          ))}
+        </Box>
       </Box>
     </Box>
   )
@@ -242,6 +372,10 @@ function isStyled(block: Block): boolean {
 }
 
 export const register: Register = on => {
+  /** The code blocks whose check mark still shows, each with its last press. */
+  const copied = new Map<string, number>()
+  let presses = 0
+
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     const { text, isSummary } = e.props
 
@@ -261,12 +395,27 @@ export const register: Register = on => {
     }
     const ui = $.ui.resolve(e)
     const { Box } = ui
-    const copy: Copy = async source => {
+    const place = (key: string) => `${e.requestId}/${key}`
+    const copy: Copy = async (key, source) => {
       const { isCopied } = await $.ui.copy({ text: source, surface: 'desktop' })
 
-      $.ui.toast(isCopied ? '已複製程式碼' : '複製失敗')
+      if (!isCopied) {
+        $.ui.toast('複製失敗')
+        return
+      }
+      const press = ++presses
+
+      copied.set(place(key), press)
+      $.ui.invalidate('ui.render')
+      $.clock.after(COPIED_MS, () => {
+        // A later press on the same button keeps its own time.
+        if (copied.get(place(key)) === press) {
+          copied.delete(place(key))
+          $.ui.invalidate('ui.render')
+        }
+      })
     }
-    const pen: Pen = { ui, copy, buttons: 0 }
+    const pen: Pen = { ui, copy, isCopied: key => copied.has(place(key)), codes: 0 }
 
     const drawn = native === undefined ? null : await next({ ...e, props: { ...e.props, text: native } })
 

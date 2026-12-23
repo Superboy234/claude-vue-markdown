@@ -238,7 +238,6 @@ describe('drawing', () => {
       copied.push(e.text)
       return { value: { isCopied: true } }
     })
-    on('ui.toast', () => ({ value: undefined }))
     const ui = await $.ui.mount({
       ...SITE,
       surface: 'desktop',
@@ -246,13 +245,22 @@ describe('drawing', () => {
     })
 
     expect(await ui.find({ type: 'Text', text: /實機渲染測試/ })).toBeDefined()
-    expect(await ui.find({ type: 'Code' })).toBeDefined()
+    // The app's own code block, with its frame and its button, is not in it.
+    expect(await ui.find({ type: 'Code' })).toBe(undefined)
+    expect((await ui.find({ type: 'Text', text: /^"\| b \|"$/ }))?.props.color).toBe('#83d197')
+    expect(await ui.find({ type: 'Text', text: /^TypeScript$/ })).toBeDefined()
+    // Four lines, the blank one counted.
+    expect(await ui.find({ type: 'Text', text: /^4$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^5$/ })).toBe(undefined)
+    const before = (await ui.findAll({ type: 'Svg' }))[1]?.props.source
     expect((await ui.find({ type: 'Text', text: /\u2611/ }))?.props.color).toBe('#42b983')
     expect(await ui.find({ type: 'Text', text: /\u2610/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^engine$/ })).toBeDefined()
     expect(native).toEqual([`${F}mermaid\nflowchart LR\n    A --> B\n${F}`])
     await ui.press({ key: 'copy-0' })
     expect(copied).toEqual(['# not a heading\nconst a = "| b |"\n\nconst c = 1'])
+    expect(before).toBeDefined()
+    expect((await ui.findAll({ type: 'Svg' }))[1]?.props.source).not.toBe(before)
     await ui.unmount()
   })
 

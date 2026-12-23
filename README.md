@@ -4,11 +4,11 @@ A Claude Code mod that redraws Claude's replies in the desktop app's Code tab in
 
 - **Headings**: H1 with a green rule, H2 with a gray one, H3 with a green bar, H4 to H6 by size and weight.
 - **Quotes**: a green bar on a light tint, nested quotes included.
-- **Code blocks**: a frame with the language and a copy button, colored by Claude Code's own highlighter.
+- **Code blocks**: one rounded dark block with line numbers, the language and a copy button; long lines scroll sideways and the numbers stay put. The font is the app's own **Code font** setting. The mod colors the code itself: TypeScript, JavaScript, Python, JSON, CSS, shell, HTML, YAML, SQL, diffs and the common compiled languages. Other languages, and code past 400 lines or 20,000 characters, are drawn in one color; the long ones have no line numbers either. The block is dark in light mode too.
 - **Tables**: a tinted header, striped rows, the alignment you wrote, and columns sized to what they hold.
 - **Task lists**: ☑ in Vue green and ☐.
 
-Links are `#42b983` and inline code is `#ff8f40`. It changes only how a reply is drawn: the stored message, the app's own theme, the sidebar and the message box stay as they are. The copy button's text and its toast are in Chinese.
+Links are `#42b983` and inline code is `#ff8f40`. It changes only how a reply is drawn: the stored message, the app's own theme, the sidebar and the message box stay as they are. The copy button's label, its error toast and the name over plain text blocks are in Chinese.
 
 ## Install
 
