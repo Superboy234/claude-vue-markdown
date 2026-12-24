@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.webp">
+  <img src="docs/media/hero-light.webp" width="100%" alt="A large woven green # whose lower crossbar runs on as the line under the name claude-vue-markdown. Below it, parts of a sample reply as the mod draws them, each with the Markdown mark it came from in the margin. Light: a quote, a table and a ticked task. Dark: a TypeScript block and the top of a table.">
+</picture>
+
 # claude-vue-markdown
 
 A Claude Code mod that redraws Claude's replies in the desktop app's Code tab in the style of the [Typora Vue theme](https://github.com/blinkfox/typora-vue-theme):
@@ -9,6 +14,12 @@ A Claude Code mod that redraws Claude's replies in the desktop app's Code tab in
 - **Task lists**: ☑ in Vue green and ☐.
 
 Links are `#42b983` and inline code is `#ff8f40`. It changes only how a reply is drawn: the stored message, the app's own theme, the sidebar and the message box stay as they are. The copy button's label, its error toast and the name over plain text blocks are in Chinese.
+
+<a href="docs/media/promo.mp4"><img src="docs/media/promo-preview.webp" width="100%" alt="A sample reply about leap years, drawn the way the mod draws it in the desktop app's Code tab, goes back to its stored Markdown and is drawn again. The # becomes a green rule, > a bar, the backticks a dark code block, the dashes and pipes the table's green line, and [x] a ticked box."></a>
+
+*Click for the full film with sound.*
+
+The pictures show a sample reply, not a real answer from Claude. They were drawn outside the app from the mod's own output; the typeface, spacing, page colors and check boxes were chosen for them, and the Markdown marks in the margin were added to show what each block came from: the mod does not draw them. The light page uses the orange from [Limits](#limits); as installed it is `#ff8f40`.
 
 ## Install
 
